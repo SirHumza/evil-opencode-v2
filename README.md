@@ -71,7 +71,7 @@ Everything else tracks upstream 2.4.5: TUI, server, SDK, plugins, sharing, provi
 /goal clear
 ```
 
-A bare `/goal` prints the current objective and status. The TUI shows the goal under the prompt and opens its controls on click; Desktop shows it in the composer. Goals are stored per session, cap at 50 rounds, and pause after 30 minutes with no activity, on server restart, or when the reviewer stops seeing progress.
+A bare `/goal` prints the current objective and status. The TUI shows the goal under the prompt and opens its controls on click; Desktop shows it in the composer. Goals are stored per session and have no round limit: they keep going until the reviewer confirms the objective is met. A goal still pauses if it stops making progress, waits 30 minutes for activity, or the server restarts.
 
 ## Updating
 

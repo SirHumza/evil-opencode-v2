@@ -14,7 +14,6 @@ import KICKOFF from "./goal/kickoff.txt"
 import REMINDER from "./goal/reminder.txt"
 
 export const MAX_OBJECTIVE = 4_000
-export const MAX_ROUNDS = 50
 export const MAX_STALLS = 3
 /** How long an active goal may sit idle, waiting on background work that never reports, before it pauses. */
 export const WAIT_LIMIT = Duration.minutes(30)
@@ -159,8 +158,7 @@ export const Plugin = define({
         )
       )
         return
-      if (goal.rounds >= goal.maxRounds)
-        return yield* settle(sessionID, goal, "paused", `Reached the limit of ${goal.maxRounds} rounds`)
+      // evil-opencode: no round limit. A goal runs until it is met, stalled, or paused.
 
       // Only the Session's own shells wake it when they finish. A subagent's leftover shell wakes the subagent, so
       // waiting on it would leave this Session idle until the wait limit pauses the goal.
@@ -402,7 +400,7 @@ export const Plugin = define({
               objective: text,
               status: "active",
               rounds: 0,
-              maxRounds: MAX_ROUNDS,
+              maxRounds: Number.MAX_SAFE_INTEGER,
               boot: boot(),
               updatedAt: yield* Clock.currentTimeMillis,
             }
