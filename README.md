@@ -60,6 +60,19 @@ Everything else tracks upstream 2.4.5: TUI, server, SDK, plugins, sharing, provi
 - Tool permission prompts (shell, edit, network approvals) are unchanged. They protect your machine, not the model's ethics.
 - This fork is provided as-is. You are responsible for what you run and for the laws that apply to you.
 
+## Goal mode
+
+`/goal <objective>` pins an objective to the current session and keeps working toward it, turn after turn, until a reviewer model confirms the objective is met.
+
+```text
+/goal make the test suite pass without changing the tests
+/goal pause
+/goal resume
+/goal clear
+```
+
+A bare `/goal` prints the current objective and status. The TUI shows the goal under the prompt and opens its controls on click; Desktop shows it in the composer. Goals are stored per session, cap at 50 rounds, and pause after 30 minutes with no activity, on server restart, or when the reviewer stops seeing progress.
+
 ## Updating
 
 A nightly workflow merges `anomalyco/opencode` `dev` into the `evil` branch. If the merge is clean it verifies the patches, pushes, and the push triggers a release build. If the merge conflicts, it opens an issue instead of shipping a broken release.
