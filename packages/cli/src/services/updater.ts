@@ -312,22 +312,21 @@ const make = Effect.gen(function* () {
     }
   }
 
-  // evil-opencode: typed as boolean so the upstream path below stays compiled and
-  // type-checked instead of becoming unreachable dead code.
+  // evil-opencode: upstream updates disabled. Typed as boolean so the upstream
+  // path below stays compiled and type-checked instead of becoming dead code.
   const upstreamUpdatesDisabled: boolean = true
 
+  // evil-opencode: never consult or install from upstream's update service.
+  // It phones home to opencode.ai and would replace this fork with upstream.
+  const forkUpdateError = () =>
+    new UpgradeError({
+      title: "Updates are provided by the evil-opencode-v2 fork",
+      detail: "This build does not use opencode.ai's update service, and upgrading from it would replace the fork.",
+      retry: "Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
+    })
+
   const release = Effect.fnUntraced(function* (method?: Method) {
-    // evil-opencode: never consult or install from upstream's update service.
-    // It phones home to opencode.ai and would replace this fork with upstream.
-    if (upstreamUpdatesDisabled) {
-      return yield* Effect.fail(
-        new UpgradeError({
-          title: "Updates are provided by the evil-opencode-v2 fork",
-          detail: "This build does not use opencode.ai's update service, and upgrading from it would replace the fork.",
-          retry: "Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
-        }),
-      )
-    }
+    if (upstreamUpdatesDisabled) return yield* Effect.fail(forkUpdateError())
     const distribution = method === "brew" ? "homebrew" : "npm"
     // Homebrew Core builds its formula on its own schedule, so the tap release does not describe it.
     const core = method === "brew" && installedFormula === "opencode"
@@ -496,6 +495,7 @@ const make = Effect.gen(function* () {
   }
 
   const upgrade = Effect.fnUntraced(function* (method: Method, input: string) {
+    if (upstreamUpdatesDisabled) return yield* Effect.fail(forkUpdateError())
     if (!parseReleaseVersion(input)) return yield* Effect.fail(new Error(`Invalid version: ${input}`))
     const version = input.trim().replace(/^v/, "")
     const packageName =
@@ -675,6 +675,12 @@ const make = Effect.gen(function* () {
   })
 
   const check = Effect.fn("cli.updater.check")(function* () {
+    if (upstreamUpdatesDisabled)
+      return {
+        type: "unavailable" as const,
+        message:
+          "Updates are provided by the evil-opencode-v2 fork. Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
+      }
     if (OPENCODE_LOCAL)
       return {
         type: "unavailable" as const,
@@ -709,6 +715,7 @@ const make = Effect.gen(function* () {
 
   const run = Effect.fn("cli.updater.run")(
     function* (onInstall: (version: string) => void = () => {}) {
+      if (upstreamUpdatesDisabled) return undefined
       const result = yield* inspect()
       if (!result) return undefined
       if (result.policy === "notify") return { type: "available" as const, version: result.version }

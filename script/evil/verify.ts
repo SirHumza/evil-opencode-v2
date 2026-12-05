@@ -45,6 +45,8 @@ if (!observability.includes("outbound telemetry is removed"))
 const updater = fs.readFileSync(path.join(root, "packages/cli/src/services/updater.ts"), "utf8")
 if (!updater.includes("evil-opencode: never consult"))
   failures.push("packages/cli/src/services/updater.ts: upstream update service is reachable again")
+if (!updater.includes("evil-opencode: upstream updates disabled"))
+  failures.push("packages/cli/src/services/updater.ts: update commands are not gated")
 
 const sentry = fs.readFileSync(path.join(root, "packages/desktop/src/renderer/startup/sentry.ts"), "utf8")
 if (sentry.includes("@sentry/solid")) failures.push("packages/desktop/src/renderer/startup/sentry.ts: Sentry SDK is loaded again")

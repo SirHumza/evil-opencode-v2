@@ -44,6 +44,15 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 say "downloading $url"
 curl -fL --progress-bar -o "$tmp/opencode.zip" "$url"
+if curl -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" 2>/dev/null; then
+  expected="$(grep " opencode-cli-$target\.zip\$" "$tmp/SHA256SUMS" | awk '{print $1}' | head -n1)"
+  if [ -n "$expected" ]; then
+    if command -v sha256sum >/dev/null; then actual="$(sha256sum "$tmp/opencode.zip" | awk '{print $1}')"
+    else actual="$(shasum -a 256 "$tmp/opencode.zip" | awk '{print $1}')"; fi
+    [ "$actual" = "$expected" ] || fail "checksum mismatch for opencode-cli-$target.zip"
+    say "checksum verified"
+  fi
+fi
 unzip -qo "$tmp/opencode.zip" -d "$tmp/out"
 bin="$(find "$tmp/out" -type f -name opencode -o -type f -name opencode.exe | head -n1)"
 [ -n "$bin" ] || fail "archive did not contain the opencode binary"

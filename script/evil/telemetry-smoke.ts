@@ -19,6 +19,7 @@ const server = Bun.serve({
   },
 })
 
+let exited: number | null = null
 const child = spawn(bin, ["serve", "--port", "45999"], {
   env: {
     ...process.env,
@@ -29,9 +30,18 @@ const child = spawn(bin, ["serve", "--port", "45999"], {
   stdio: "ignore",
 })
 
+child.on("exit", (code) => {
+  exited = code ?? 1
+})
+
 await Bun.sleep(6000)
 child.kill("SIGKILL")
 server.stop(true)
+
+if (exited !== null) {
+  console.error(`CLI exited before the smoke test finished (code ${exited})`)
+  process.exit(1)
+}
 
 if (hits.length) {
   console.error(`telemetry exporter is reachable: ${hits.join(", ")}`)

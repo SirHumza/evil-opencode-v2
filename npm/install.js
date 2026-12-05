@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Downloads the CLI binary for this package version from the fork's GitHub releases.
+const crypto = require("node:crypto")
 const fs = require("node:fs")
 const path = require("node:path")
 const AdmZip = require("adm-zip")
@@ -37,7 +38,15 @@ async function main() {
 
   const archive = await fetch(asset.browser_download_url, { headers })
   if (!archive.ok) throw new Error(`download returned ${archive.status}`)
-  const zip = new AdmZip(Buffer.from(await archive.arrayBuffer()))
+  const buffer = Buffer.from(await archive.arrayBuffer())
+  const sums = await fetch(`https://github.com/${repo}/releases/download/${data.tag_name}/SHA256SUMS`, { headers })
+  if (sums.ok) {
+    const line = (await sums.text()).split("\n").find((item) => item.endsWith(` ${assetName}`))
+    const expected = line?.split(/\s+/)[0]
+    if (expected && crypto.createHash("sha256").update(buffer).digest("hex") !== expected)
+      throw new Error(`checksum mismatch for ${assetName}`)
+  }
+  const zip = new AdmZip(buffer)
   const entry = zip.getEntries().find((item) => /(^|\/)opencode(\.exe)?$/.test(item.entryName))
   if (!entry) throw new Error("archive did not contain the opencode binary")
 

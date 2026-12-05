@@ -31,6 +31,22 @@ try {
   $zip = Join-Path $tmp "opencode.zip"
   Write-Host "downloading $($asset.browser_download_url)"
   Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing
+
+  $sumsUrl = $asset.browser_download_url.Substring(0, $asset.browser_download_url.LastIndexOf("/") + 1) + "SHA256SUMS"
+  try {
+    $sums = Invoke-RestMethod -Uri $sumsUrl -Headers @{ "User-Agent" = "evil-opencode-installer" }
+    $line = ($sums -split "`n" | Where-Object { $_ -match "opencode-cli-$target\.zip$" } | Select-Object -First 1)
+    if ($line) {
+      $expected = ($line -split "\s+")[0]
+      $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
+      if ($actual -ne $expected.ToUpper()) { throw "checksum mismatch for opencode-cli-$target.zip" }
+      Write-Host "checksum verified"
+    }
+  } catch {
+    if ($_.Exception.Message -like "checksum mismatch*") { throw }
+    Write-Host "checksum file unavailable, skipping verification"
+  }
+
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
   $bin = Get-ChildItem -Path $tmp -Recurse -Filter "opencode.exe" | Select-Object -First 1
   if (-not $bin) { throw "archive did not contain opencode.exe" }
