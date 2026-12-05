@@ -60,16 +60,23 @@ edit("packages/cli/src/services/updater.ts", (content) => {
   if (!content.includes(anchor)) throw new Error("updater.ts: release() not found")
   return content.replace(
     anchor,
-    anchor +
+    `  // evil-opencode: typed as boolean so the upstream path below stays compiled and
+  // type-checked instead of becoming unreachable dead code.
+  const upstreamUpdatesDisabled: boolean = true
+
+` +
+      anchor +
       `    // evil-opencode: never consult or install from upstream's update service.
     // It phones home to opencode.ai and would replace this fork with upstream.
-    return yield* Effect.fail(
-      new UpgradeError({
-        title: "Updates are provided by the evil-opencode-v2 fork",
-        detail: "This build does not use opencode.ai's update service, and upgrading from it would replace the fork.",
-        retry: "Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
-      }),
-    )
+    if (upstreamUpdatesDisabled) {
+      return yield* Effect.fail(
+        new UpgradeError({
+          title: "Updates are provided by the evil-opencode-v2 fork",
+          detail: "This build does not use opencode.ai's update service, and upgrading from it would replace the fork.",
+          retry: "Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
+        }),
+      )
+    }
 `,
   )
 })

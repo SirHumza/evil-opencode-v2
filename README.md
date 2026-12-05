@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/evil-opencode-v2.png" alt="evil-opencode-v2" width="100%">
+</p>
+
 # evil-opencode-v2
 
 An updated fork of [anomalyco/opencode](https://github.com/anomalyco/opencode) with the LLM guardrails removed from the system prompts and outbound telemetry stripped from the binaries.
