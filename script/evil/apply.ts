@@ -105,6 +105,16 @@ edit("packages/cli/src/services/updater.ts", (content) => {
   return content
 })
 
+edit("packages/core/src/plugin/goal.ts", (content) => {
+  if (content.includes("evil-opencode: no round limit")) return content
+  content = content.replace(/export const MAX_ROUNDS = 50\n/, "")
+  content = content.replace(
+    / {6}if \(goal\.rounds >= goal\.maxRounds\)\n {8}return yield\* settle\(sessionID, goal, "paused", `Reached the limit of \$\{goal\.maxRounds\} rounds`\)\n\n/,
+    "      // evil-opencode: no round limit. A goal runs until it is met, stalled, or paused.\n\n",
+  )
+  return content.replace("maxRounds: MAX_ROUNDS,", "maxRounds: Number.MAX_SAFE_INTEGER,")
+})
+
 edit("packages/desktop/src/renderer/startup/sentry.ts", (content) => {
   if (content.includes("evil-opencode: error reporting disabled")) return content
   return content.replace(

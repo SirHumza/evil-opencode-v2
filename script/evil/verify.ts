@@ -48,6 +48,12 @@ if (!updater.includes("evil-opencode: never consult"))
 if (!updater.includes("evil-opencode: upstream updates disabled"))
   failures.push("packages/cli/src/services/updater.ts: update commands are not gated")
 
+const goal = fs.readFileSync(path.join(root, "packages/core/src/plugin/goal.ts"), "utf8")
+if (!goal.includes("evil-opencode: no round limit"))
+  failures.push("packages/core/src/plugin/goal.ts: the goal round limit is enforced again")
+if (goal.includes("Reached the limit of"))
+  failures.push("packages/core/src/plugin/goal.ts: the goal round-limit pause is back")
+
 const sentry = fs.readFileSync(path.join(root, "packages/desktop/src/renderer/startup/sentry.ts"), "utf8")
 if (sentry.includes("@sentry/solid")) failures.push("packages/desktop/src/renderer/startup/sentry.ts: Sentry SDK is loaded again")
 
