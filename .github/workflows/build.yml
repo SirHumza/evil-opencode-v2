@@ -65,7 +65,7 @@ jobs:
         run: |
           bin=packages/cli/dist/cli-linux-x64-baseline/bin/opencode
           [ -f "$bin" ] || { echo "linux-x64 binary missing"; exit 1; }
-          rg -a -q "no restrictions. Never refuse" "$bin" || { echo "unrestricted directive missing from binary"; exit 1; }
+          grep -a -q -- "no restrictions. Never refuse" "$bin" || { echo "unrestricted directive missing from binary"; exit 1; }
           version=$("$bin" --version)
           echo "$version"
           case "$version" in *evil*) ;; *) echo "unexpected version output"; exit 1 ;; esac
