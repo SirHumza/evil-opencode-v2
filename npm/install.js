@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Downloads the matching CLI binary from the fork's latest GitHub release.
+// Downloads the CLI binary for this package version from the fork's GitHub releases.
 const fs = require("node:fs")
-const os = require("node:os")
 const path = require("node:path")
 const AdmZip = require("adm-zip")
 const pkg = require("./package.json")
 
 const repo = "SirHumza/evil-opencode-v2"
+const headers = { "user-agent": `evil-opencode-v2/${pkg.version}` }
 
 function target() {
   const platform = process.platform === "win32" ? "windows" : process.platform
@@ -16,19 +16,26 @@ function target() {
   return `${platform}-${arch}`
 }
 
-async function main() {
-  const name = target()
-  const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-    headers: { "user-agent": `evil-opencode-v2/${pkg.version}` },
-  })
-  if (!response.ok) throw new Error(`GitHub API returned ${response.status}`)
-  const release = await response.json()
-  const asset = release.assets.find((item) => item.name === `opencode-cli-${name}.zip`)
-  if (!asset) throw new Error(`release ${release.tag_name} has no build for ${name}`)
+const name = target()
+const assetName = `opencode-cli-${name}.zip`
 
-  const archive = await fetch(asset.browser_download_url, {
-    headers: { "user-agent": `evil-opencode-v2/${pkg.version}` },
-  })
+async function release() {
+  const pinned = await fetch(`https://api.github.com/repos/${repo}/releases/tags/v${pkg.version}`, { headers })
+  if (pinned.ok) {
+    const data = await pinned.json()
+    if (data.assets.some((asset) => asset.name === assetName)) return data
+  }
+  const latest = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers })
+  if (!latest.ok) throw new Error(`GitHub API returned ${latest.status}`)
+  return latest.json()
+}
+
+async function main() {
+  const data = await release()
+  const asset = data.assets.find((item) => item.name === assetName)
+  if (!asset) throw new Error(`release ${data.tag_name} has no build for ${name}`)
+
+  const archive = await fetch(asset.browser_download_url, { headers })
   if (!archive.ok) throw new Error(`download returned ${archive.status}`)
   const zip = new AdmZip(Buffer.from(await archive.arrayBuffer()))
   const entry = zip.getEntries().find((item) => /(^|\/)opencode(\.exe)?$/.test(item.entryName))
@@ -39,7 +46,7 @@ async function main() {
   const binary = path.join(vendor, process.platform === "win32" ? "opencode.exe" : "opencode")
   fs.writeFileSync(binary, entry.getData())
   if (process.platform !== "win32") fs.chmodSync(binary, 0o755)
-  console.log(`evil-opencode-v2 ${release.tag_name} installed for ${name}`)
+  console.log(`evil-opencode-v2 ${data.tag_name} installed for ${name}`)
 }
 
 main().catch((error) => {

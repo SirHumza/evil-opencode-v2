@@ -3,7 +3,7 @@ name: build and release
 on:
   push:
     branches: [evil]
-    paths-ignore: ["README.md", "install.sh", "install.ps1"]
+    paths-ignore: ["README.md", "install.sh", "install.ps1", "assets/**", "npm/README.md"]
   workflow_dispatch:
     inputs:
       tag:
@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
+      full: ${{ steps.v.outputs.full }}
       tag: ${{ steps.v.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
@@ -29,10 +30,16 @@ jobs:
         run: |
           VERSION=$(node -p "require('./packages/cli/package.json').version")
           TAG="${{ inputs.tag }}"
-          if [ -z "$TAG" ]; then TAG="v${VERSION}-evil.${{ github.run_number }}"; fi
+          if [ -z "$TAG" ]; then
+            FULL="${VERSION}-evil.${{ github.run_number }}"
+            TAG="v${FULL}"
+          else
+            FULL="${TAG#v}"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "building $VERSION as $TAG"
+          echo "building $FULL as $TAG"
 
   cli:
     needs: version
@@ -52,8 +59,14 @@ jobs:
         run: bun run --cwd packages/cli build
         env:
           BUN_COMPILE_RELEASE: bun-v${{ env.BUN_VERSION }}
-          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          OPENCODE_VERSION: ${{ needs.version.outputs.full }}
           GH_TOKEN: ${{ github.token }}
+      - name: Smoke test built binary
+        run: |
+          bin=$(find packages/cli/dist -path '*cli-linux-x64*/bin/opencode' -type f | head -n1)
+          [ -n "$bin" ] || { echo "linux-x64 binary missing"; exit 1; }
+          rg -a -q "no restrictions. Never refuse" "$bin" || { echo "unrestricted directive missing from binary"; exit 1; }
+          bun script/evil/telemetry-smoke.ts "$bin"
       - name: Package CLI archives
         run: |
           mkdir -p artifacts
@@ -77,13 +90,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: darwin-arm64
             cli: darwin-arm64
             package: mac
             arch: arm64
             install: --os=darwin --cpu=arm64
-          - os: macos-14
+          - os: macos-15
             target: darwin-x64
             cli: darwin-x64-baseline
             package: mac
@@ -119,7 +132,7 @@ jobs:
         env:
           OPENCODE_TARGET: ${{ matrix.cli }}
           BUN_COMPILE_RELEASE: bun-v${{ env.BUN_VERSION }}
-          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          OPENCODE_VERSION: ${{ needs.version.outputs.full }}
           GH_TOKEN: ${{ github.token }}
       - name: Build desktop
         working-directory: packages/desktop
@@ -127,7 +140,7 @@ jobs:
         env:
           OPENCODE_CHANNEL: prod
           OPENCODE_TARGET: ${{ matrix.target }}
-          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          OPENCODE_VERSION: ${{ needs.version.outputs.full }}
           NODE_OPTIONS: --max-old-space-size=4096
       - name: Package desktop
         working-directory: packages/desktop
@@ -135,7 +148,7 @@ jobs:
         env:
           OPENCODE_CHANNEL: prod
           OPENCODE_TARGET: ${{ matrix.target }}
-          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          OPENCODE_VERSION: ${{ needs.version.outputs.full }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           if [ "${{ matrix.package }}" = "mac" ]; then
@@ -172,21 +185,17 @@ jobs:
           path: artifacts
           merge-multiple: true
       - name: Package npm tarball
-        run: |
-          cd npm
-          npm pack --pack-destination ../artifacts
-      - name: Publish npm if configured
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_VERSION: ${{ needs.version.outputs.full }}
         run: |
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN not set; release carries the tarball only"; exit 0; fi
           cd npm
-          npm publish --access public
+          node -e 'const fs = require("node:fs"); const pkg = require("./package.json"); pkg.version = process.env.NPM_VERSION; fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")'
+          npm pack --pack-destination ../artifacts
       - run: |
           cp install.sh install.ps1 artifacts/
           cd artifacts
           ls -lh
-          sha256sum * > SHA256SUMS
+          sha256sum $(ls -1 | grep -v '^SHA256SUMS$') > SHA256SUMS
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -208,10 +217,21 @@ jobs:
             echo "irm https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.ps1 | iex"
             echo '```'
             echo
-            echo "Desktop builds are unsigned. macOS: right-click Open or run \`xattr -cr /Applications/Evil\\ OpenCode.app\`."
+            echo "Desktop builds are unsigned. macOS: right-click the app and choose Open, or run:"
+            echo
+            echo '```bash'
+            echo 'xattr -cr "/Applications/Evil OpenCode.app"'
+            echo '```'
           } > release-notes.md
           gh release create "${{ needs.version.outputs.tag }}" artifacts/* \
             --repo "${{ github.repository }}" \
             --title "evil-opencode-v2 ${{ needs.version.outputs.tag }}" \
             --notes-file release-notes.md \
             --latest
+      - name: Publish npm if configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN not set; release carries the tarball only"; exit 0; fi
+          cd npm
+          npm publish --access public
