@@ -24,14 +24,6 @@ irm https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.ps1
 
 The installers put the binary in `~/.evil-opencode/bin` (`%LOCALAPPDATA%\evil-opencode\bin` on Windows) so they never collide with an upstream `opencode` install.
 
-npm tarball, attached to every release (the file name matches the release version):
-
-```bash
-npm install -g ./evil-opencode-v2-<version>.tgz
-```
-
-`npm install -g evil-opencode-v2` works after the package is published from CI with an `NPM_TOKEN` secret. The tarball installs the binary from its matching release, and falls back to the latest release for the plain checkout in this repo.
-
 Or download from [Releases](https://github.com/SirHumza/evil-opencode-v2/releases):
 
 | Platform | CLI | Desktop |
