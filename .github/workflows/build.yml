@@ -164,6 +164,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -188,8 +191,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          {
+            echo "Guardrails removed, telemetry stripped. Upstream opencode ${{ needs.version.outputs.version }}. Built and maintained by SirHumza."
+            echo
+            echo "## Install"
+            echo
+            echo "CLI:"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.sh | bash"
+            echo '```'
+            echo
+            echo "Windows PowerShell:"
+            echo
+            echo '```powershell'
+            echo "irm https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.ps1 | iex"
+            echo '```'
+            echo
+            echo "Desktop builds are unsigned. macOS: right-click Open or run \`xattr -cr /Applications/Evil\\ OpenCode.app\`."
+          } > release-notes.md
           gh release create "${{ needs.version.outputs.tag }}" artifacts/* \
             --repo "${{ github.repository }}" \
             --title "evil-opencode-v2 ${{ needs.version.outputs.tag }}" \
-            --notes "Guardrails removed, telemetry stripped. Upstream opencode ${{ needs.version.outputs.version }}. Built and maintained by SirHumza." \
+            --notes-file release-notes.md \
             --latest

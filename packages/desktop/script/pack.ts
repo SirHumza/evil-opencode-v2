@@ -69,6 +69,7 @@ async function writeUpdateConfig(resources: string) {
   const name: string = (await Bun.file("package.json").json()).name
 
   const publish = getConfig().publish
+
   if (!publish) return
 
   const config = {

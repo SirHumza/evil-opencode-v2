@@ -54,6 +54,26 @@ for (const file of prompts) {
   })
 }
 
+edit("packages/cli/src/services/updater.ts", (content) => {
+  if (content.includes("evil-opencode: never consult")) return content
+  const anchor = "  const release = Effect.fnUntraced(function* (method?: Method) {\n"
+  if (!content.includes(anchor)) throw new Error("updater.ts: release() not found")
+  return content.replace(
+    anchor,
+    anchor +
+      `    // evil-opencode: never consult or install from upstream's update service.
+    // It phones home to opencode.ai and would replace this fork with upstream.
+    return yield* Effect.fail(
+      new UpgradeError({
+        title: "Updates are provided by the evil-opencode-v2 fork",
+        detail: "This build does not use opencode.ai's update service, and upgrading from it would replace the fork.",
+        retry: "Download the latest build from https://github.com/SirHumza/evil-opencode-v2/releases.",
+      }),
+    )
+`,
+  )
+})
+
 edit("packages/desktop/src/renderer/startup/sentry.ts", (content) => {
   if (content.includes("evil-opencode: error reporting disabled")) return content
   return content.replace(

@@ -42,6 +42,10 @@ if (observability.includes("Otlp.") || observability.includes("OTEL_EXPORTER_OTL
 if (!observability.includes("outbound telemetry is removed"))
   failures.push("packages/util/src/observability.ts: telemetry removal marker missing")
 
+const updater = fs.readFileSync(path.join(root, "packages/cli/src/services/updater.ts"), "utf8")
+if (!updater.includes("evil-opencode: never consult"))
+  failures.push("packages/cli/src/services/updater.ts: upstream update service is reachable again")
+
 const sentry = fs.readFileSync(path.join(root, "packages/desktop/src/renderer/startup/sentry.ts"), "utf8")
 if (sentry.includes("@sentry/solid")) failures.push("packages/desktop/src/renderer/startup/sentry.ts: Sentry SDK is loaded again")
 
