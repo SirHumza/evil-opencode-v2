@@ -1,0 +1,27 @@
+{
+  "name": "evil-opencode-v2",
+  "version": "2.4.5-evil.1",
+  "description": "OpenCode with LLM guardrails removed and telemetry stripped. Maintained by SirHumza.",
+  "license": "MIT",
+  "homepage": "https://github.com/SirHumza/evil-opencode-v2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SirHumza/evil-opencode-v2.git"
+  },
+  "bin": {
+    "opencode": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "install.js"
+  ],
+  "scripts": {
+    "postinstall": "node install.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

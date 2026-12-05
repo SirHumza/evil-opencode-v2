@@ -68,8 +68,11 @@ if (!app && os === "win") {
 async function writeUpdateConfig(resources: string) {
   const name: string = (await Bun.file("package.json").json()).name
 
+  const publish = getConfig().publish
+  if (!publish) return
+
   const config = {
-    ...getConfig().publish,
+    ...publish,
     updaterCacheDirName: `${name.replace(/[/\\:*?"<>|]/g, "").toLowerCase()}-updater`,
   }
 

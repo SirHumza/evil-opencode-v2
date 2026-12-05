@@ -1,0 +1,61 @@
+name: sync upstream
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: evil
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Merge upstream dev
+        id: merge
+        run: |
+          git config user.name "evil-opencode bot"
+          git config user.email "evil-opencode@users.noreply.github.com"
+          git remote add upstream https://github.com/anomalyco/opencode.git || true
+          git fetch upstream dev --depth=50
+          if git merge --no-edit upstream/dev; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify patches
+        if: steps.merge.outputs.merged == 'true'
+        run: bun script/evil/verify.ts .
+
+      - name: Push
+        if: steps.merge.outputs.merged == 'true'
+        run: git push origin HEAD:evil
+
+      - name: Open issue on conflict or drift
+        if: steps.merge.outputs.merged != 'true' || failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const conflicts = ${{ steps.merge.outputs.merged != 'true' }}
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: conflicts ? "Upstream merge conflict" : "Upstream sync failed verification",
+              body: conflicts
+                ? `Merging anomalyco/opencode dev into evil conflicted in run ${context.runId}. Resolve locally, run \`bun script/evil/apply.ts .\` and \`bun script/evil/verify.ts .\`, then push evil.`
+                : `The merge succeeded but the evil patches failed verification in run ${context.runId}. Upstream likely moved the prompt or observability files. Update \`script/evil/apply.ts\` for the new paths.`,
+            })

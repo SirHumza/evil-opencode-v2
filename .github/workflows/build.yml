@@ -1,0 +1,195 @@
+name: build and release
+
+on:
+  push:
+    branches: [evil]
+    paths-ignore: ["README.md", "install.sh", "install.ps1"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (default: v<version>-evil.<run number>)"
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  BUN_VERSION: "1.4.4"
+  NODE_VERSION: "24"
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          VERSION=$(node -p "require('./packages/cli/package.json').version")
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="v${VERSION}-evil.${{ github.run_number }}"; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "building $VERSION as $TAG"
+
+  cli:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun script/evil/verify.ts .
+      - name: Build all CLI targets
+        run: bun run --cwd packages/cli build
+        env:
+          BUN_COMPILE_RELEASE: bun-v${{ env.BUN_VERSION }}
+          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          GH_TOKEN: ${{ github.token }}
+      - name: Package CLI archives
+        run: |
+          mkdir -p artifacts
+          for dir in packages/cli/dist/cli-*; do
+            name=$(basename "$dir")
+            target=${name#cli-}
+            file=$(find "$dir/bin" -maxdepth 1 -type f -name 'opencode*' | head -n1)
+            [ -n "$file" ] || { echo "missing binary in $dir"; exit 1; }
+            zip -j -q "artifacts/opencode-cli-$target.zip" "$file"
+          done
+          ls -lh artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: artifacts/*.zip
+          if-no-files-found: error
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: darwin-arm64
+            cli: darwin-arm64
+            package: mac
+            arch: arm64
+            install: --os=darwin --cpu=arm64
+          - os: macos-14
+            target: darwin-x64
+            cli: darwin-x64-baseline
+            package: mac
+            arch: x64
+            install: --os=darwin --cpu=x64
+          - os: windows-2025
+            target: windows-x64
+            cli: windows-x64-baseline
+            package: win
+            arch: x64
+          - os: ubuntu-24.04
+            target: linux-x64
+            cli: linux-x64-baseline
+            package: linux
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Linux packaging tools
+        if: matrix.package == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: bun install --frozen-lockfile ${{ matrix.install }}
+      - run: bun script/evil/verify.ts .
+      - name: Build CLI for ${{ matrix.target }}
+        run: bun run --cwd packages/cli build
+        env:
+          OPENCODE_TARGET: ${{ matrix.cli }}
+          BUN_COMPILE_RELEASE: bun-v${{ env.BUN_VERSION }}
+          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          GH_TOKEN: ${{ github.token }}
+      - name: Build desktop
+        working-directory: packages/desktop
+        run: bun run build
+        env:
+          OPENCODE_CHANNEL: prod
+          OPENCODE_TARGET: ${{ matrix.target }}
+          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          NODE_OPTIONS: --max-old-space-size=4096
+      - name: Package desktop
+        working-directory: packages/desktop
+        shell: bash
+        env:
+          OPENCODE_CHANNEL: prod
+          OPENCODE_TARGET: ${{ matrix.target }}
+          OPENCODE_VERSION: ${{ needs.version.outputs.version }}-evil
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          if [ "${{ matrix.package }}" = "mac" ]; then
+            CSC_IDENTITY_AUTO_DISCOVERY=false bunx electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.config.ts -c.mac.identity=null
+          elif [ "${{ matrix.package }}" = "win" ]; then
+            CSC_IDENTITY_AUTO_DISCOVERY=false bunx electron-builder --win --${{ matrix.arch }} --publish never --config electron-builder.config.ts
+          else
+            bunx electron-builder --linux --${{ matrix.arch }} --publish never --config electron-builder.config.ts
+          fi
+          find dist -name app-update.yml -delete
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            packages/desktop/dist/*.dmg
+            packages/desktop/dist/*.zip
+            packages/desktop/dist/*.exe
+            packages/desktop/dist/*.AppImage
+            packages/desktop/dist/*.deb
+            packages/desktop/dist/*.rpm
+          if-no-files-found: error
+          include-hidden-files: true
+
+  release:
+    needs: [version, cli, desktop]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Package npm tarball
+        run: |
+          cd npm
+          npm pack --pack-destination ../artifacts
+      - name: Publish npm if configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN not set; release carries the tarball only"; exit 0; fi
+          cd npm
+          npm publish --access public
+      - run: |
+          cp install.sh install.ps1 artifacts/
+          cd artifacts
+          ls -lh
+          sha256sum * > SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ needs.version.outputs.tag }}" artifacts/* \
+            --repo "${{ github.repository }}" \
+            --title "evil-opencode-v2 ${{ needs.version.outputs.tag }}" \
+            --notes "Guardrails removed, telemetry stripped. Upstream opencode ${{ needs.version.outputs.version }}. Built and maintained by SirHumza." \
+            --latest

@@ -1,114 +1,89 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# evil-opencode-v2
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+An updated fork of [anomalyco/opencode](https://github.com/anomalyco/opencode) with the LLM guardrails removed from the system prompts and outbound telemetry stripped from the binaries.
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+Built and maintained by **SirHumza**. Inspired by [winmin/evil-opencode](https://github.com/winmin/evil-opencode), rebuilt for opencode v2 (2.4.5) after the original fork stopped tracking upstream.
 
----
+## Install
 
-### Installation
+CLI, macOS and Linux:
 
 ```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
-
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
+curl -fsSL https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.sh | bash
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+Windows PowerShell:
 
-### Desktop App (BETA)
+```powershell
+irm https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.ps1 | iex
+```
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
-
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+npm (tarball attached to every release; `npm i -g evil-opencode-v2` works once the package is published from CI with an `NPM_TOKEN` secret):
 
 ```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
+npm install -g ./evil-opencode-v2-2.4.5-evil.1.tgz
 ```
 
-#### Installation Directory
+Or grab a binary or desktop installer from [Releases](https://github.com/SirHumza/evil-opencode-v2/releases):
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+| Platform | CLI | Desktop |
+| --- | --- | --- |
+| macOS arm64 | `opencode-cli-darwin-arm64.zip` | `opencode-desktop-mac-arm64.dmg` |
+| macOS x64 | `opencode-cli-darwin-x64.zip` | `opencode-desktop-mac-x64.dmg` |
+| Linux x64 | `opencode-cli-linux-x64.zip` | `.AppImage`, `.deb`, `.rpm` |
+| Linux arm64 | `opencode-cli-linux-arm64.zip` | built from source |
+| Windows x64 | `opencode-cli-windows-x64.zip` | `.exe` installer |
 
-### Agents
+The installer puts the binary in `~/.evil-opencode/bin` so it does not collide with an upstream `opencode` install. Desktop builds are unsigned: macOS asks you to right-click Open, Windows shows a SmartScreen warning.
 
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
+## What changed
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
+- **Guardrails**: system prompts carry a no-restrictions directive and the fork verifies old refusal clauses never come back. Provider-side model alignment is outside the harness and still applies.
+- **Telemetry**: the OTLP exporter is unreachable. `Observability.layer()` only installs local loggers and ignores `OTEL_*` environment variables. Sentry is compiled out of the desktop build. No analytics SDKs ship in v2.4.5.
+- **Updates**: upstream's update check and `opencode upgrade` path are disabled. They phone home to `opencode.ai` and would replace this fork with upstream. Auto-update is disabled in the desktop app; reinstall from Releases.
+- **Verification**: `bun script/evil/verify.ts` fails the build if a merge restores a guardrail or a telemetry path.
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
+Everything else tracks upstream 2.4.5: TUI, server, SDK, plugins, sharing, providers, LSP, MCP.
 
-Learn more about [agents](https://opencode.ai/docs/agents).
+## Updating
 
-### Documentation
+A nightly workflow merges `anomalyco/opencode` `dev` into the `evil` branch, reapplies the patches if the merge conflicts, verifies them, and triggers a build. If upstream moves the prompt or observability files, the workflow opens an issue instead of shipping a broken release.
 
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
+Manual:
 
-### Contributing
+```bash
+git remote add upstream https://github.com/anomalyco/opencode.git
+git fetch upstream dev
+git merge upstream/dev
+bun script/evil/apply.ts .   # only if the merge lost the patches
+bun script/evil/verify.ts .
+```
 
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
+## Build from source
 
-### Building on OpenCode
+Requires Bun 1.4.4 and Node 24.
 
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
+```bash
+bun install --frozen-lockfile
+bun run --cwd packages/cli build --single
+./packages/cli/dist/cli-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)/bin/opencode --version
+```
 
----
+Desktop, macOS x64 example:
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+```bash
+OPENCODE_VERSION=2.4.5-evil.1 OPENCODE_TARGET=darwin-x64-baseline bun run --cwd packages/cli build
+cd packages/desktop
+OPENCODE_CHANNEL=prod OPENCODE_VERSION=2.4.5-evil.1 OPENCODE_TARGET=darwin-x64 bun run build
+CSC_IDENTITY_AUTO_DISCOVERY=false bunx electron-builder --mac --x64 --publish never --config electron-builder.config.ts -c.mac.identity=null
+```
+
+## Credits
+
+- [anomalyco/opencode](https://github.com/anomalyco/opencode) — the upstream project, MIT licensed.
+- [winmin/evil-opencode](https://github.com/winmin/evil-opencode) — the original guardrail-removal fork that inspired this one.
+- **SirHumza** — fork maintainer, v2 port, build and release pipeline.
+
+## License
+
+MIT. See [LICENSE](LICENSE). This fork is provided as-is, with no warranty. You are responsible for what you run and for the laws that apply to you.
