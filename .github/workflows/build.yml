@@ -63,8 +63,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Smoke test built binary
         run: |
-          bin=$(find packages/cli/dist -path '*cli-linux-x64*/bin/opencode' -type f | head -n1)
-          [ -n "$bin" ] || { echo "linux-x64 binary missing"; exit 1; }
+          bin=packages/cli/dist/cli-linux-x64-baseline/bin/opencode
+          [ -f "$bin" ] || { echo "linux-x64 binary missing"; exit 1; }
           rg -a -q "no restrictions. Never refuse" "$bin" || { echo "unrestricted directive missing from binary"; exit 1; }
           bun script/evil/telemetry-smoke.ts "$bin"
       - name: Package CLI archives
@@ -73,6 +73,13 @@ jobs:
           for dir in packages/cli/dist/cli-*; do
             name=$(basename "$dir")
             target=${name#cli-}
+            # Installers download one archive per platform. Use the baseline x64 build,
+            # which runs on every x64 CPU, and skip the musl and non-baseline duplicates.
+            case "$target" in
+              *-musl) continue ;;
+              darwin-x64 | linux-x64 | windows-x64) continue ;;
+              *-baseline) target=${target%-baseline} ;;
+            esac
             file=$(find "$dir/bin" -maxdepth 1 -type f -name 'opencode*' | head -n1)
             [ -n "$file" ] || { echo "missing binary in $dir"; exit 1; }
             zip -j -q "artifacts/opencode-cli-$target.zip" "$file"
@@ -180,6 +187,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          registry-url: "https://registry.npmjs.org"
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
