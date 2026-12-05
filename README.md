@@ -22,7 +22,7 @@ CLI on Windows (PowerShell):
 irm https://raw.githubusercontent.com/SirHumza/evil-opencode-v2/evil/install.ps1 | iex
 ```
 
-The installers put the binary in `~/.evil-opencode/bin` (`%LOCALAPPDATA%\evil-opencode\bin` on Windows) so they never collide with an upstream `opencode` install.
+The installers put the binary in `~/.evil-opencode/bin` (`%LOCALAPPDATA%\evil-opencode\bin` on Windows) so they never collide with an upstream `opencode` install. They also install an `evilopencode` shortcut: use that if you want to keep the fork separate from an existing `opencode` command.
 
 Or download from [Releases](https://github.com/SirHumza/evil-opencode-v2/releases):
 

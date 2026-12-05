@@ -59,7 +59,9 @@ bin="$(find "$tmp/out" -type f -name opencode -o -type f -name opencode.exe | he
 
 mkdir -p "$DIR/bin"
 install -m 0755 "$bin" "$BIN"
+ln -sf "$BIN" "$DIR/bin/evilopencode"
 say "installed $("$BIN" --version 2>/dev/null || echo evil-opencode) at $BIN"
+say "run it as: evilopencode"
 
 case ":$PATH:" in
   *":$DIR/bin:"*) ;;

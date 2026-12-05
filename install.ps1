@@ -54,6 +54,7 @@ try {
   $binDir = Join-Path $Dir "bin"
   New-Item -ItemType Directory -Path $binDir -Force | Out-Null
   Copy-Item $bin.FullName (Join-Path $binDir "opencode.exe") -Force
+  Copy-Item $bin.FullName (Join-Path $binDir "evilopencode.exe") -Force
 
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
   if ($userPath -notlike "*$binDir*") {
